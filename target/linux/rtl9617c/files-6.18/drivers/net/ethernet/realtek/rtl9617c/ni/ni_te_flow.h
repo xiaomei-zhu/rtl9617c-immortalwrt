@@ -25,6 +25,7 @@
 #include <linux/bitmap.h>
 #include <linux/bits.h>
 #include <linux/device.h>
+#include <linux/mutex.h>
 #include <linux/regmap.h>
 #include <linux/spinlock.h>
 #include <linux/types.h>
@@ -94,11 +95,19 @@ struct dentry;
 /* ------------------------------------------------------------------ */
 #define L3TE_TE_GLB_CTRL		0x9004u
 #define L3TE_TE_GLB_POLICER_EN		BIT(0)
+#define L3TE_TE_GLB_SHAPER_EN		BIT(1)
 #define L3TE_GLB_CTRL_WRED_EN		BIT(3)
 #define L3TE_GLB_CTRL_MARK_ECN_EN	BIT(4)
 #define L3TE_GLB_CTRL_POL_ECN_EN	BIT(5)
 #define L3TE_GLB_CTRL_WRED_ECN_EN	BIT(6)
 #define L3TE_TE_GLB_POL_GRP_64		BIT(25)
+
+/* L3TE port shaper registers (ca-ne.ko aal_l3_te_shaper_port_tbc_set @0x6b6e0) */
+#define L3TE_SHP_IPG_CFG		0x9300u
+#define L3TE_SHP_PORT_IPG_SEL		0x9304u
+#define L3TE_SHP_PORT_ACCESS		0x9310u
+#define L3TE_SHP_PORT_DATA1		0x9314u
+#define L3TE_SHP_PORT_DATA0		0x9318u
 
 /* L2FE ARB global control (NE 0x1600): bit 2 enables IP ECN marking support. */
 #define L3TE_L2FE_ARB_CTRL		0x1600u
@@ -218,6 +227,7 @@ struct dentry;
 #define RTL_TE_HOSTPOL_MIB_IN_BASE	0xC0u		/* + entry index */
 #define RTL_TE_HOSTPOL_MIB_EG_BASE	0xE0u		/* + entry index */
 #define RTL_TE_HOSTPOL_RATE_MAX		0x1F3FFFFu	/* 32767999 kbps */
+#define RTL_TE_HOSTPOL_BURST_MIN	64u		/* 16 KiB (256B units) */
 #define RTL_TE_HOSTPOL_VMETER_NONE	0xFFu
 #define RTL_TE_HOSTPOL_VMETER_AUTO	0xFFu
 #define RTL_TE_HOSTPOL_DIR_INGRESS	0u		/* SA host policing */
@@ -522,6 +532,7 @@ struct rtl_te_flow {
 	 */
 	struct rtl_te_hostpol hostpol[RTL_TE_HOSTPOL_ENTRIES];
 	/* L3TE POL2 64-slot (32 bidirectional groups) hardware audit MIBs. */
+	struct mutex audit_ctl_lock;
 	bool audit_enabled;
 	bool audit_pol2_cfg;
 	bool audit_pol1_dummy;
